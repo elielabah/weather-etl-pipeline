@@ -1,0 +1,155 @@
+# 🌦️ Weather ETL Pipeline
+
+Pipeline ETL minimale qui récupère les données météo de Paris, New York et Tokyo via l'API gratuite [Open-Meteo](https://open-meteo.com/), les nettoie, et les stocke dans une base MongoDB — le tout orchestré avec Docker Compose et testé via GitHub Actions.
+
+> Projet pédagogique construit étape par étape pour illustrer une architecture Data/DevOps réelle.
+
+---
+
+## Table des matières
+
+- [Architecture](#architecture)
+- [Stack technique](#stack-technique)
+- [Structure des fichiers](#structure-des-fichiers)
+- [Installation locale](#installation-locale)
+- [Étapes du projet](#étapes-du-projet)
+
+---
+
+## Architecture
+
+```
+Open-Meteo API
+      │
+      ▼
+┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+│   Extract   │────▶│  Transform  │────▶│    Load     │
+│  (API call) │     │ (clean/val) │     │  (MongoDB)  │
+└─────────────┘     └─────────────┘     └─────────────┘
+                                               │
+                                               ▼
+                                        ┌─────────────┐
+                                        │  FastAPI    │
+                                        │ /stats API  │
+                                        └─────────────┘
+```
+
+Le pipeline est orchestré via **Docker Compose** et testé automatiquement à chaque push via **GitHub Actions**.
+
+---
+
+## Stack technique
+
+| Outil | Rôle |
+|---|---|
+| Python 3.11 | Langage principal du pipeline |
+| Open-Meteo API | Source de données météo (gratuite, sans clé) |
+| MongoDB | Base de données de stockage |
+| FastAPI | Mini API pour exposer les données |
+| Docker + Compose | Conteneurisation et orchestration |
+| pytest | Tests unitaires |
+| GitHub Actions | CI/CD automatisé |
+
+---
+
+## Structure des fichiers
+
+```
+weather-etl-pipeline/
+│
+├── etl/                          # Package principal du pipeline
+│   ├── __init__.py               # Rend le dossier importable comme module Python
+│   └── extract_transform.py      # ← ÉTAPE 1 : logique Extract & Transform
+│
+├── tests/                        # Tests unitaires (pytest)
+│   └── test_extract_transform.py # Tests pour extract_transform.py
+│
+├── .env.example                  # Modèle de variables d'environnement à copier en .env
+├── requirements.txt              # Dépendances Python du projet
+└── README.md                     # Ce fichier
+```
+
+### Détail de chaque fichier
+
+#### `etl/__init__.py`
+Fichier vide qui signale à Python que `etl/` est un **package** (module importable). Sans lui, `from etl.extract_transform import ...` échouerait. C'est une convention Python standard.
+
+#### `etl/extract_transform.py`
+Cœur de l'**Étape 1**. Contient trois fonctions avec une responsabilité unique chacune :
+
+- `fetch_weather(city, lat, lon)` — effectue l'appel HTTP vers l'API Open-Meteo pour une ville donnée. Gère les erreurs réseau (timeout, HTTP 4xx/5xx) avec des exceptions explicites.
+- `transform_weather(city, raw_data)` — valide et normalise la réponse brute : types stricts, plages réalistes (humidité entre 0 et 100, vent positif), arrondi à 1 décimale. Retourne un dictionnaire propre avec un timestamp UTC.
+- `extract_and_transform()` — orchestre les deux fonctions précédentes sur les 3 villes. Si une ville échoue (réseau coupé, API en erreur), les autres continuent : isolation des erreurs par ville.
+
+Le script peut être lancé directement (`python -m etl.extract_transform`) pour un test rapide en ligne de commande.
+
+#### `tests/test_extract_transform.py`
+9 tests unitaires couvrant les cas nominaux et les cas d'erreur de `extract_transform.py`. Tous les tests utilisent `unittest.mock.patch` pour **simuler l'API** sans accès réseau réel — les tests restent rapides et fiables en CI.
+
+Cas couverts : succès complet, timeout réseau, erreur HTTP 500, champ manquant, humidité hors plage, vent négatif, arrondi des valeurs, et résilience quand une ville échoue.
+
+#### `requirements.txt`
+Liste des dépendances Python avec versions épinglées (`==`) pour garantir la reproductibilité entre la machine locale, Docker et la CI. Contient toutes les dépendances des 5 étapes du projet dès le début pour éviter les mises à jour en cours de route.
+
+| Paquet | Usage |
+|---|---|
+| `requests` | Appels HTTP vers Open-Meteo |
+| `python-dotenv` | Lecture du fichier `.env` |
+| `pymongo` | Connexion et écriture MongoDB (Étape 2) |
+| `fastapi` + `uvicorn` | API REST (Étape 4) |
+| `pytest` + `pytest-mock` | Tests unitaires (Étape 5) |
+
+#### `.env.example`
+Modèle de fichier de configuration à **ne jamais committer** sous le nom `.env`. Contient les variables d'environnement sensibles (URI MongoDB, noms de base). Procédure : copier ce fichier en `.env` et remplir les valeurs réelles.
+
+```bash
+cp .env.example .env
+```
+
+Le `.env` réel est listé dans `.gitignore` (à ajouter) pour ne jamais exposer de credentials sur GitHub.
+
+---
+
+## Installation locale
+
+### Prérequis
+
+- Python 3.11+
+- Git
+
+### Étapes
+
+```bash
+# 1. Cloner le dépôt
+git clone https://github.com/ton-user/weather-etl-pipeline.git
+cd weather-etl-pipeline
+
+# 2. Créer et activer l'environnement virtuel
+python -m venv .venv
+source .venv/bin/activate        # Linux / macOS
+# .venv\Scripts\activate         # Windows
+
+# 3. Installer les dépendances
+pip install -r requirements.txt
+
+# 4. Copier et configurer les variables d'environnement
+cp .env.example .env
+
+# 5. Lancer le script Extract & Transform (appel réseau réel)
+python -m etl.extract_transform
+
+# 6. Lancer les tests unitaires (sans réseau)
+pytest tests/ -v
+```
+
+---
+
+## Étapes du projet
+
+| # | Domaine | Description | Statut |
+|---|---|---|---|
+| 1 | Dev | Script Python Extract & Transform via Open-Meteo | ✅ Fait |
+| 2 | Data | Configuration MongoDB + brique Load avec pymongo | 🔜 À venir |
+| 3 | Ops | Dockerfile + docker-compose.yml avec volume persistant | 🔜 À venir |
+| 4 | Dev Backend | Mini API FastAPI avec endpoint `/stats` | 🔜 À venir |
+| 5 | Ops / CI-CD | Tests pytest + workflow GitHub Actions | 🔜 À venir |
