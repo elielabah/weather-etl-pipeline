@@ -1,0 +1,18 @@
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: weather-mongo
+    ports:
+      - "27019:27019"
+    volumes:
+      - weather-mongo-data:/data/db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  weather-mongo-data:
+    driver: local

@@ -59,11 +59,15 @@ weather-etl-pipeline/
 │
 ├── etl/                          # Package principal du pipeline
 │   ├── __init__.py               # Rend le dossier importable comme module Python
-│   └── extract_transform.py      # ← ÉTAPE 1 : logique Extract & Transform
+│   ├── extract_transform.py      # Étape 1 : logique Extract & Transform
+│   └── load.py                   # ← ÉTAPE 2 : brique Load vers MongoDB
 │
 ├── tests/                        # Tests unitaires (pytest)
-│   └── test_extract_transform.py # Tests pour extract_transform.py
+│   ├── test_extract_transform.py # Tests pour extract_transform.py
+│   └── test_load.py              # ← ÉTAPE 2 : tests pour load.py
 │
+├── main.py                       # ← ÉTAPE 2 : point d'entrée du pipeline complet (E+T+L)
+├── docker-compose.dev.yml        # ← ÉTAPE 2 : MongoDB seul pour le développement local
 ├── .env.example                  # Modèle de variables d'environnement à copier en .env
 ├── requirements.txt              # Dépendances Python du projet
 └── README.md                     # Ce fichier
@@ -149,7 +153,7 @@ pytest tests/ -v
 | # | Domaine | Description | Statut |
 |---|---|---|---|
 | 1 | Dev | Script Python Extract & Transform via Open-Meteo | ✅ Fait |
-| 2 | Data | Configuration MongoDB + brique Load avec pymongo | 🔜 À venir |
+| 2 | Data | Configuration MongoDB + brique Load avec pymongo | ✅ Fait |
 | 3 | Ops | Dockerfile + docker-compose.yml avec volume persistant | 🔜 À venir |
 | 4 | Dev Backend | Mini API FastAPI avec endpoint `/stats` | 🔜 À venir |
 | 5 | Ops / CI-CD | Tests pytest + workflow GitHub Actions | 🔜 À venir |
