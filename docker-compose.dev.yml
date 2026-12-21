@@ -3,7 +3,7 @@ services:
     image: mongo:7.0
     container_name: weather-mongo
     ports:
-      - "27019:27019"
+      - "27017:27017"
     volumes:
       - weather-mongo-data:/data/db
     restart: unless-stopped

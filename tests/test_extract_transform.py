@@ -6,6 +6,7 @@ On mocke requests.get pour ne pas dépendre du réseau.
 """
 
 import pytest
+import math
 from unittest.mock import patch, MagicMock
 
 from etl.extract_transform import (
@@ -115,6 +116,16 @@ def test_transform_weather_negative_wind():
     raw = {"current": {"temperature_2m": 18.5, "relative_humidity_2m": 72, "wind_speed_10m": -5.0}}
 
     with pytest.raises(ValueError, match="vent"):
+        transform_weather("Paris", raw)
+
+
+@pytest.mark.parametrize("raw", [
+    {"current": {"temperature_2m": True, "relative_humidity_2m": 72, "wind_speed_10m": 10.0}},
+    {"current": {"temperature_2m": math.nan, "relative_humidity_2m": 72, "wind_speed_10m": 10.0}},
+])
+def test_transform_weather_invalid_temperature(raw):
+    """transform_weather rejette les valeurs booléennes et non finies."""
+    with pytest.raises(ValueError, match="Température"):
         transform_weather("Paris", raw)
 
 

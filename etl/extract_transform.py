@@ -8,6 +8,7 @@ et retourne un dictionnaire propre et normalisé.
 
 import requests
 from datetime import datetime, timezone
+import math
 
 
 # ---------------------------------------------------------------------------
@@ -77,11 +78,11 @@ def transform_weather(city: str, raw_data: dict) -> dict:
         wind_speed = current["wind_speed_10m"]
 
         # Validation : les valeurs doivent être des nombres dans des plages réalistes
-        if not isinstance(temperature, (int, float)):
+        if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not math.isfinite(temperature):
             raise ValueError(f"[{city}] Température invalide : {temperature!r}")
-        if not isinstance(humidity, (int, float)) or not (0 <= humidity <= 100):
+        if isinstance(humidity, bool) or not isinstance(humidity, (int, float)) or not math.isfinite(humidity) or not (0 <= humidity <= 100):
             raise ValueError(f"[{city}] Humidité invalide : {humidity!r}")
-        if not isinstance(wind_speed, (int, float)) or wind_speed < 0:
+        if isinstance(wind_speed, bool) or not isinstance(wind_speed, (int, float)) or not math.isfinite(wind_speed) or wind_speed < 0:
             raise ValueError(f"[{city}] Vitesse du vent invalide : {wind_speed!r}")
 
         return {

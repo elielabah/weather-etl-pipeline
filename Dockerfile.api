@@ -1,0 +1,26 @@
+# ---------------------------------------------------------------------------
+# Image de l'API FastAPI (Étape 4)
+# Même principe multi-stage que le Dockerfile de l'ETL
+# ---------------------------------------------------------------------------
+FROM python:3.11-slim AS builder
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+
+FROM python:3.11-slim AS final
+
+WORKDIR /app
+COPY --from=builder /install /usr/local
+
+# L'API est indépendante du package etl/ : on ne copie que api/
+COPY api/ ./api/
+
+ENV PYTHONUNBUFFERED=1
+
+EXPOSE 8000
+
+# 0.0.0.0 est indispensable : sans ça, l'API n'écoute que DANS le conteneur
+# et reste inaccessible depuis ton navigateur Windows.
+CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -6,8 +6,8 @@ Lance les 3 étapes en séquence : Extract → Transform → Load
 C'est ce fichier qui sera exécuté par Docker à l'Étape 3.
 """
 
-from extract_transform import extract_and_transform
-from load import load_records
+from etl.extract_transform import extract_and_transform
+from etl.load import load_records
 
 
 def run_pipeline():

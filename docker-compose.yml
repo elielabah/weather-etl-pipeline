@@ -1,0 +1,49 @@
+services:
+
+  mongo:
+    image: mongo:7.0
+    container_name: weather-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - weather-mongo-data:/data/db
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "mongosh", "--eval", "db.adminCommand('ping')" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  etl:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: weather-etl
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      - MONGO_URI=mongodb://mongo:27017
+      - MONGO_DB_NAME=${MONGO_DB_NAME:-weather_db}
+      - MONGO_COLLECTION=${MONGO_COLLECTION:-weather_data}
+    restart: "no"
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: weather-api
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      - MONGO_URI=mongodb://mongo:27017
+      - MONGO_DB_NAME=${MONGO_DB_NAME:-weather_db}
+      - MONGO_COLLECTION=${MONGO_COLLECTION:-weather_data}
+    restart: unless-stopped
+
+volumes:
+  weather-mongo-data:
+    driver: local
