@@ -1,0 +1,86 @@
+name: CI
+
+# Se déclenche à chaque push sur main et à chaque pull request vers main
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Droits minimaux : le workflow n'a besoin que de lire le code
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Job 1 : tests unitaires (rapides, sans réseau ni base de données)
+  # ---------------------------------------------------------------------------
+  test:
+    name: Tests (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip   # met en cache les paquets entre deux exécutions
+
+      - name: Installer les dépendances
+        run: pip install -r requirements.txt
+
+      - name: Lancer les tests
+        run: pytest -v
+
+  # ---------------------------------------------------------------------------
+  # Job 2 : vérifie que les images Docker se construisent et que la stack démarre
+  # Ne démarre que si les tests ont réussi (needs: test)
+  # ---------------------------------------------------------------------------
+  docker:
+    name: Build Docker + smoke test
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Construire les images (etl + api)
+        run: docker compose build
+
+      - name: Démarrer MongoDB et l'API
+        run: docker compose up -d mongo api
+
+      - name: Attendre que l'API réponde sur /health
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fs http://localhost:8000/health; then
+              echo
+              exit 0
+            fi
+            echo "API pas encore prête ($i/30)..."
+            sleep 2
+          done
+          echo "L'API n'a pas démarré à temps"
+          exit 1
+
+      - name: Vérifier que /stats répond
+        run: curl -fs http://localhost:8000/stats
+
+      - name: Vérifier /cities (villes par défaut)
+        run: curl -fs http://localhost:8000/cities
+
+      - name: Ajouter une ville avec coordonnées (sans appel externe)
+        run: |
+          curl -fs -X POST http://localhost:8000/cities \
+            -H "Content-Type: application/json" \
+            -d '{"name": "CI City", "latitude": 45.0, "longitude": 5.0}'
+
+      - name: Afficher les logs en cas d'échec
+        if: failure()
+        run: docker compose logs
+
+      - name: Nettoyer
+        if: always()
+        run: docker compose down -v

@@ -14,7 +14,8 @@ FROM python:3.11-slim AS final
 WORKDIR /app
 COPY --from=builder /install /usr/local
 
-# L'API est indépendante du package etl/ : on ne copie que api/
+# L'API partage etl/cities.py avec le pipeline (gestion des villes)
+COPY etl/ ./etl/
 COPY api/ ./api/
 
 ENV PYTHONUNBUFFERED=1
